@@ -3,6 +3,7 @@ import { Header } from '../../header/header';
 import { DELIVERY_SIZES, DELIVERY_SPEEDS } from './order.config';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UpperCasePipe } from '@angular/common';
+import { DeliveryApi } from '../../services/delivery-api';
 
 declare var ymaps: any;
 
@@ -24,7 +25,8 @@ export class Order {
 
   public orderId: any = signal(null);
   public calculationResult: any = signal(null);
-  constructor(private formBuilder: FormBuilder) {
+  public isCalculating = signal(false);
+  constructor(private formBuilder: FormBuilder, private deliveryApi: DeliveryApi) {
     this.routeForm = this.formBuilder.group({
       from: ['', Validators.required],
       to: ['', Validators.required],
@@ -57,8 +59,10 @@ export class Order {
   }
   public calculate() {
     this.calculationResult.set(null);
+    this.isCalculating.set(true);
 
     if (!this.map || this.routeForm.invalid) {
+      this.isCalculating.set(false);
       return;
     }
 
@@ -96,6 +100,7 @@ export class Order {
           duration = Math.ceil(duration - (duration * 0.30));
         }
 
+        this.isCalculating.set(false);
         this.calculationResult.set({
           from,
           to,
@@ -115,6 +120,7 @@ export class Order {
   }
 
   private failedCalculation() {
+    this.isCalculating.set(false);
     this.calculationResult.set(null);
     alert('Не удалось построить маршрут. Проверьте адреса и выбранные параметры.');
   }
@@ -141,8 +147,14 @@ export class Order {
       createdAt: new Date().toISOString()
     };
 
-    console.log(payload);
-    this.orderId.set(1);
+    this.deliveryApi.createDelivery(payload).subscribe((response) => {
+    if ('error' in response) {
+        alert(response.error);
+        return;
+    }
+
+    this.orderId.set(response.id);
+});
   }
 }
 
